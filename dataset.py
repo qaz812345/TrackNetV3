@@ -722,12 +722,17 @@ class Video_IterableDataset(IterableDataset):
         frame_list = []
         while success:
             # Sample frames
+            previous_end = end_f_id
             while len(frame_list) < self.seq_len:
                 success, frame = self.cap.read()
                 if not success:
                     break
                 frame_list.append(frame)
                 end_f_id += 1
+
+            # At EOF, frames left over from the previous window are not a new sample.
+            if end_f_id == previous_end:
+                break
 
             # Form a sequence
             data_idx = [(0, i) for i in range(start_f_id, end_f_id)]
