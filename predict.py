@@ -145,7 +145,13 @@ if __name__ == '__main__':
     # Test on TrackNet
     tracknet.eval()
     seq_len = tracknet_seq_len
-    if args.eval_mode == 'nonoverlap':
+    if large_video:
+        video_len = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    else:
+        frame_list = generate_frames(video_file)
+        video_len = len(frame_list)
+
+    if use_padded_windows(args.eval_mode, video_len, seq_len):
         # Create dataset with non-overlap sampling
         if large_video:
             dataset = Video_IterableDataset(video_file, seq_len=seq_len, sliding_step=seq_len, bg_mode=bg_mode, 
@@ -153,8 +159,6 @@ if __name__ == '__main__':
             data_loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=False, drop_last=False)
             print(f'Video length: {dataset.video_len}')
         else:
-            # Sample all frames from video
-            frame_list = generate_frames(args.video_file)
             dataset = Shuttlecock_Trajectory_Dataset(seq_len=seq_len, sliding_step=seq_len, data_mode='heatmap', bg_mode=bg_mode,
                                                  frame_arr=np.array(frame_list)[:, :, :, ::-1], padding=True)
             data_loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=False, num_workers=num_workers, drop_last=False)
@@ -178,12 +182,9 @@ if __name__ == '__main__':
             print(f'Video length: {video_len}')
             
         else:
-            # Sample all frames from video
-            frame_list = generate_frames(args.video_file)
             dataset = Shuttlecock_Trajectory_Dataset(seq_len=seq_len, sliding_step=1, data_mode='heatmap', bg_mode=bg_mode,
                                                  frame_arr=np.array(frame_list)[:, :, :, ::-1])
             data_loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=False, num_workers=num_workers, drop_last=False)
-            video_len = len(frame_list)
         
         # Init prediction buffer params
         num_sample, sample_count = video_len-seq_len+1, 0
@@ -221,7 +222,7 @@ if __name__ == '__main__':
 
                     for f in range(1, seq_len):
                         # Last input sequence
-                        y_pred = y_pred_buffer[batch_i+b+f, frame_i].sum(0) / (seq_len-f)
+                        y_pred = average_tail_frame(y_pred_buffer[batch_i+b+f, frame_i], num_sample, f)
                         ensemble_i = torch.cat((ensemble_i, i[-1][f].reshape(1, 1, 2)), dim=0)
                         ensemble_y_pred = torch.cat((ensemble_y_pred, y_pred.reshape(1, 1, HEIGHT, WIDTH)), dim=0)
 
@@ -241,7 +242,7 @@ if __name__ == '__main__':
         tracknet_pred_dict['Inpaint_Mask'] = generate_inpaint_mask(tracknet_pred_dict, th_h=h*0.05)
         inpaint_pred_dict = {'Frame':[], 'X':[], 'Y':[], 'Visibility':[]}
 
-        if args.eval_mode == 'nonoverlap':
+        if use_padded_windows(args.eval_mode, len(tracknet_pred_dict['Frame']), seq_len):
             # Create dataset with non-overlap sampling
             dataset = Shuttlecock_Trajectory_Dataset(seq_len=seq_len, sliding_step=seq_len, data_mode='coordinate', pred_dict=tracknet_pred_dict, padding=True)
             data_loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=False, num_workers=num_workers, drop_last=False)
@@ -308,8 +309,7 @@ if __name__ == '__main__':
                         coor_inpaint_buffer = torch.cat((coor_inpaint_buffer, coor_zero_pad), dim=0)
                         
                         for f in range(1, seq_len):
-                            coor_inpaint = coor_inpaint_buffer[batch_i+b+f, frame_i].sum(0)
-                            coor_inpaint /= (seq_len-f)
+                            coor_inpaint = average_tail_frame(coor_inpaint_buffer[batch_i+b+f, frame_i], num_sample, f)
                             ensemble_i = torch.cat((ensemble_i, i[-1][f].view(1, 1, 2)), dim=0)
                             ensemble_coor_inpaint = torch.cat((ensemble_coor_inpaint, coor_inpaint.view(1, 1, 2)), dim=0)
 

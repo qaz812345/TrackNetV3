@@ -716,7 +716,11 @@ class Video_IterableDataset(IterableDataset):
 
     def __iter__(self):
         """ Return the data squentially. """
-        self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+        # Some decoders cannot seek back after the only frame was read for the median.
+        if self.video_len == 1 and self.cap.get(cv2.CAP_PROP_POS_FRAMES) > 0:
+            self.cap.open(self.video_file)
+        else:
+            self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
         success = True
         start_f_id, end_f_id = 0, 0
         frame_list = []

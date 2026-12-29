@@ -673,8 +673,7 @@ def test_rally(model, rally_dir, param_dict, save_inpaint_mask=False):
                         y_pred_buffer = torch.cat((y_pred_buffer, y_zero_pad), dim=0)
 
                         for f in range(1, seq_len):
-                            y_pred = y_pred_buffer[batch_i+b+f, frame_i].sum(0)
-                            y_pred /= (seq_len-f)
+                            y_pred = average_tail_frame(y_pred_buffer[batch_i+b+f, frame_i], num_sample, f)
                             ensemble_i = torch.cat((ensemble_i, i[-1][f].reshape(1, 1, 2)), dim=0)
                             ensemble_y = torch.cat((ensemble_y, y[-1][f].reshape(1, 1, HEIGHT, WIDTH)), dim=0)
                             ensemble_y_pred = torch.cat((ensemble_y_pred, y_pred.reshape(1, 1, HEIGHT, WIDTH)), dim=0)
@@ -769,8 +768,7 @@ def test_rally(model, rally_dir, param_dict, save_inpaint_mask=False):
                         coor_inpaint_buffer = torch.cat((coor_inpaint_buffer, coor_zero_pad), dim=0)
                         
                         for f in range(1, seq_len):
-                            coor_inpaint = coor_inpaint_buffer[batch_i+b+f, frame_i].sum(0)
-                            coor_inpaint /= (seq_len-f)
+                            coor_inpaint = average_tail_frame(coor_inpaint_buffer[batch_i+b+f, frame_i], num_sample, f)
                             ensemble_i = torch.cat((ensemble_i, i[b][f].view(1, 1, 2)), dim=0)
                             ensemble_coor = torch.cat((ensemble_coor, coor[b][f].view(1, 1, 2)), dim=0)
                             ensemble_coor_inpaint = torch.cat((ensemble_coor_inpaint, coor_inpaint.view(1, 1, 2)), dim=0)
@@ -862,8 +860,7 @@ def test_rally_linear(model, rally_dir, param_dict):
     
                     for f in range(1, seq_len):
                         # Last input sequence
-                        y_pred = y_pred_buffer[batch_i+b+f, frame_i].sum(0)
-                        y_pred /= (seq_len-f)
+                        y_pred = average_tail_frame(y_pred_buffer[batch_i+b+f, frame_i], num_sample, f)
                         ensemble_i = torch.cat((ensemble_i, i[-1][f].reshape(1, 1, 2)), dim=0)
                         ensemble_y = torch.cat((ensemble_y, y[-1][f].reshape(1, 1, HEIGHT, WIDTH)), dim=0)
                         ensemble_y_pred = torch.cat((ensemble_y_pred, y_pred.reshape(1, 1, HEIGHT, WIDTH)), dim=0)
