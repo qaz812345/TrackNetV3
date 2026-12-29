@@ -20,6 +20,18 @@ COOR_TH = DELTA_T * 50
 IMG_FORMAT = 'png'
 
 
+def use_padded_windows(eval_mode, num_frames, seq_len):
+    """A clip shorter than one window needs the same padding as non-overlap inference."""
+    return eval_mode == 'nonoverlap' or 0 < num_frames < seq_len
+
+
+def average_tail_frame(predictions, num_windows, offset):
+    """Average the aligned predictions for a frame after the last window starts."""
+    # On short clips, the start and end padding can both occur in this frame.
+    count = min(num_windows, len(predictions) - offset)
+    return predictions.sum(0) / count
+
+
 class ResumeArgumentParser():
     """ A argument parser for parsing the parameter dictionary from checkpoint file."""
     def __init__(self, param_dict):
